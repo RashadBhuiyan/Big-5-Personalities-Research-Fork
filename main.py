@@ -58,8 +58,10 @@ def main():
     if not os.path.exists(args.output_dir):
         os.makedirs(args.output_dir)
 
-    # Timestamp for all output files
+    # Timestamped subdirectory for this run
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    run_dir = os.path.join(args.output_dir, timestamp)
+    os.makedirs(run_dir, exist_ok=True)
 
     # Step 1: Load comments from the database
     print("Loading comments from database...")
@@ -100,8 +102,8 @@ def main():
 
     df = pd.DataFrame(results)
 
-    csv_path = os.path.join(args.output_dir, f"{timestamp}_personality_results.csv")
-    xlsx_path = os.path.join(args.output_dir, f"{timestamp}_personality_results.xlsx")
+    csv_path = os.path.join(run_dir, "personality_results.csv")
+    xlsx_path = os.path.join(run_dir, "personality_results.xlsx")
 
     df.to_csv(csv_path, index=False)
     df.to_excel(xlsx_path, index=False)
@@ -119,16 +121,16 @@ def main():
             total += pred.get(trait, 0.0)
         avg_scores[trait] = total / len(trait_scores) if trait_scores else 0.0
 
-    summary_path = os.path.join(args.output_dir, f"{timestamp}_summary_bar_chart.png")
+    summary_path = os.path.join(run_dir, "summary_bar_chart.png")
     visualize.create_summary_chart(avg_scores, summary_path)
     print("Saved summary chart to:", summary_path)
 
-    dist_path = os.path.join(args.output_dir, f"{timestamp}_distribution_per_trait.png")
+    dist_path = os.path.join(run_dir, "distribution_per_trait.png")
     visualize.create_distribution_plots(trait_scores, dist_path)
     print("Saved distribution plot to:", dist_path)
 
     if len(trait_scores) > 0:
-        sample_path = os.path.join(args.output_dir, f"{timestamp}_sample_radar.png")
+        sample_path = os.path.join(run_dir, "sample_radar.png")
         visualize.create_radar_chart(trait_scores[0], sample_path)
         print("Saved sample radar chart to:", sample_path)
 

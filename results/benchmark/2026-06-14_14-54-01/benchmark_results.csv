@@ -1,0 +1,11 @@
+model,trait,mean,std
+vladinc/bigfive-regression-model,openness,0.9866602977980738,0.0008945727363233083
+vladinc/bigfive-regression-model,conscientiousness,0.9701862080627696,0.00287148193702781
+vladinc/bigfive-regression-model,extraversion,0.9693619686624279,0.003546499382472436
+vladinc/bigfive-regression-model,agreeableness,0.9741303535830944,0.0021460348711760386
+vladinc/bigfive-regression-model,neuroticism,0.9219309128153964,0.007496019772828631
+models/roberta-pandora,openness,0.6467281400090288,0.00844037628642976
+models/roberta-pandora,conscientiousness,0.6020538400658562,0.006322635208284501
+models/roberta-pandora,extraversion,0.590915378478482,0.007072419905892693
+models/roberta-pandora,agreeableness,0.6140634247561549,0.014388166650991034
+models/roberta-pandora,neuroticism,0.6325047651062841,0.009252260579294666

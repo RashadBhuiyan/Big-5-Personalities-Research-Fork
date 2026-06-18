@@ -18,6 +18,7 @@ from transformers import (
 )
 
 import load_pandora
+import visualize
 from personality_model import BIG_FIVE_TRAITS
 
 
@@ -139,25 +140,44 @@ def main():
         default=None,
         help="Limit number of training samples (for testing)",
     )
+    parser.add_argument(
+        "--comment_level",
+        action="store_true",
+        help="Train on individual comments instead of aggregated user text. "
+             "Split is done by author to avoid data leakage.",
+    )
     args = parser.parse_args()
 
     # Load PANDORA data
-    samples = load_pandora.load_pandora_training_data(
-        pandora_dir=args.pandora_dir,
-        max_comments_per_author=args.max_comments_per_author,
-        min_comments_per_author=1,
-        limit_samples=args.limit_samples,
-    )
-
-    if len(samples) == 0:
-        print("No training samples. Exiting.")
-        return
-
-    # Train/val split (by sample, not by author - for simplicity; author-level split would need more logic)
-    train_samples, val_samples = train_test_split(
-        samples, test_size=args.val_split, random_state=42
-    )
-    print(f"Train samples: {len(train_samples)}, Val samples: {len(val_samples)}")
+    if args.comment_level:
+        author_data = load_pandora.load_pandora_by_author(
+            pandora_dir=args.pandora_dir,
+            max_comments_per_author=args.max_comments_per_author,
+            min_comments_per_author=1,
+        )
+        # Author-level split to prevent leakage, then expand to comments
+        authors = list(author_data.keys())
+        train_authors, val_authors = train_test_split(authors, test_size=args.val_split, random_state=42)
+        train_author_data = {a: author_data[a] for a in train_authors}
+        val_author_data = {a: author_data[a] for a in val_authors}
+        train_samples = load_pandora.expand_to_comment_samples(train_author_data)
+        val_samples = load_pandora.expand_to_comment_samples(val_author_data)
+        if args.limit_samples:
+            train_samples = train_samples[:args.limit_samples]
+        print(f"Comment-level: {len(train_authors)} train authors → {len(train_samples)} comments")
+        print(f"Comment-level: {len(val_authors)} val authors   → {len(val_samples)} comments")
+    else:
+        samples = load_pandora.load_pandora_training_data(
+            pandora_dir=args.pandora_dir,
+            max_comments_per_author=args.max_comments_per_author,
+            min_comments_per_author=1,
+            limit_samples=args.limit_samples,
+        )
+        if len(samples) == 0:
+            print("No training samples. Exiting.")
+            return
+        train_samples, val_samples = train_test_split(samples, test_size=args.val_split, random_state=42)
+        print(f"User-level: {len(train_samples)} train authors, {len(val_samples)} val authors")
 
     # Load tokenizer and model
     print(f"Loading model: {args.base_model}")
@@ -171,16 +191,18 @@ def main():
     train_dataset = BigFiveDataset(train_samples, tokenizer, max_length=args.max_length)
     val_dataset = BigFiveDataset(val_samples, tokenizer, max_length=args.max_length)
 
-    # Training arguments
+    steps_per_epoch = max(1, len(train_samples) // args.batch_size)
+    total_steps = steps_per_epoch * args.epochs
+    logging_steps = max(1, total_steps // 20)  # ~20 log points across the run
+
     training_args = TrainingArguments(
         output_dir=args.output_dir,
         num_train_epochs=args.epochs,
         per_device_train_batch_size=args.batch_size,
         per_device_eval_batch_size=args.batch_size,
-        warmup_ratio=0.1,
+        warmup_steps=max(1, total_steps // 10),
         weight_decay=0.01,
-        logging_dir=os.path.join(args.output_dir, "logs"),
-        logging_steps=50,
+        logging_steps=logging_steps,
         eval_strategy="epoch",
         save_strategy="epoch",
         seed=42,
@@ -201,6 +223,12 @@ def main():
     trainer.save_model(args.output_dir)
     tokenizer.save_pretrained(args.output_dir)
     print(f"Model saved to: {args.output_dir}")
+
+    # Plot train vs validation loss
+    loss_plot_path = os.path.join(args.output_dir, "loss_curve.png")
+    visualize.create_loss_plot(trainer.state.log_history, loss_plot_path)
+    print(f"Loss curve saved to: {loss_plot_path}")
+
     print("Run predictions with: python main.py --model", args.output_dir)
 
 
